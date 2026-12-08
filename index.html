@@ -1,0 +1,382 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Last Done</title>
+<style>
+:root {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color: #252923; background: #e8e9df;
+  --paper: #f9f8f2; --green: #243d32; --muted: #59635a;
+  --line: #dedfd5; --lime: #e1edae;
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+button, input, select { font: inherit; }
+button { cursor: pointer; }
+button:focus-visible, input:focus-visible, select:focus-visible {
+  outline: 3px solid #6e58ad; outline-offset: 3px;
+}
+.app { max-width: 480px; min-height: 100svh; margin: auto; background: var(--paper); }
+header {
+  min-height: 73px; display: flex; align-items: center; justify-content: space-between;
+  gap: 12px; padding: max(16px, env(safe-area-inset-top)) 23px 14px;
+}
+.brand, .local { display: flex; align-items: center; gap: 9px; }
+.brand { font-size: 17px; font-weight: 750; letter-spacing: -.35px; }
+.logo {
+  width: 28px; height: 28px; display: grid; place-items: center;
+  background: var(--green); color: var(--lime); border-radius: 9px; font-size: 17px;
+}
+.local { color: var(--muted); font-size: 12px; font-weight: 600; white-space: nowrap; }
+.local::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #5d7543; }
+main { padding: 0 20px max(23px, env(safe-area-inset-bottom)); }
+.hero {
+  background: var(--green); color: #fffef6; border-radius: 24px;
+  padding: 24px 20px 22px; position: relative; overflow: hidden; isolation: isolate;
+}
+.rings {
+  position: absolute; z-index: -1; pointer-events: none; width: 158px; aspect-ratio: 1;
+  right: -57px; top: -67px; border-radius: 50%; border: 1px solid #71886b;
+  box-shadow: 0 0 0 20px #243d32, 0 0 0 21px #677e61, 0 0 0 40px #243d32, 0 0 0 41px #526b53;
+}
+.label { margin: 0; font-size: 11px; font-weight: 750; letter-spacing: .13em; text-transform: uppercase; }
+.hero .label { color: var(--lime); }
+h1, h2, p { margin-top: 0; }
+h1, dialog h2 { font-family: Georgia, serif; font-weight: 400; letter-spacing: -.05em; }
+h1 { font-size: clamp(33px, 9.8vw, 44px); line-height: 1.02; margin: 11px 0 10px; }
+.hero p:not(.label) { font-size: 14px; line-height: 1.45; color: #e3e9db; margin-bottom: 17px; }
+.primary {
+  display: inline-flex; justify-content: center; align-items: center; gap: 8px;
+  border: 0; border-radius: 13px; min-height: 46px; padding: 9px 16px; font-size: 14px;
+  background: var(--lime); color: #243425; font-weight: 750;
+}
+.primary .plus { font-size: 20px; line-height: 1; font-weight: 400; }
+.section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 21px 2px 10px; }
+.section-head h2 { font-size: 20px; letter-spacing: -.55px; margin: 0; }
+#count { font-size: 12px; color: var(--muted); white-space: nowrap; }
+.task {
+  background: #fffefa; border: 1px solid var(--line); border-radius: 17px;
+  margin-bottom: 8px; padding: 10px; display: grid; grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center; gap: 8px;
+}
+.task-info {
+  color: inherit; padding: 0; text-align: left; border: 0; background: none;
+  display: grid; align-items: center; grid-template-columns: 38px minmax(0, 1fr); gap: 10px;
+  min-height: 49px; width: 100%; border-radius: 8px;
+}
+.tile { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 11px; color: #384439; background: #e9eedc; font-size: 20px; }
+.tile.warm { background: #f3e6d7; color: #664a35; }
+.tile.cool { background: #e8e4f0; color: #554365; }
+.task-name { display: block; font-size: 14px; line-height: 1.25; font-weight: 750; overflow-wrap: anywhere; }
+.when, .due { display: block; font-size: 11.5px; line-height: 1.35; margin-top: 3px; color: var(--muted); }
+.due.over { color: #854727; font-weight: 700; }
+.log {
+  padding: 0 10px; min-height: 44px; border: 1px solid #d9e0d3; border-radius: 12px;
+  background: #f3f6ed; color: #304639; font-size: 12px; font-weight: 750; white-space: nowrap;
+}
+footer { font-size: 12px; color: var(--muted); text-align: center; padding: 11px 0 3px; }
+.toast {
+  position: sticky; bottom: max(12px, env(safe-area-inset-bottom)); z-index: 1;
+  margin-top: 8px; border-radius: 14px; background: #263b30; color: white;
+  padding: 6px 8px 6px 12px; display: flex; align-items: center; justify-content: space-between;
+  gap: 10px; font-size: 13px; min-height: 48px;
+}
+[hidden] { display: none !important; }
+#undo { border: 0; min-height: 44px; background: transparent; color: var(--lime); font-weight: 750; padding: 0 9px; }
+dialog {
+  position: fixed; margin: auto auto 0; padding: 23px 23px max(22px, env(safe-area-inset-bottom));
+  border: 1px solid var(--line); border-radius: 24px 24px 0 0; width: min(100%, 480px);
+  max-width: none; max-height: 94svh; background: var(--paper); color: inherit;
+}
+@media (min-width: 540px) { dialog { margin: auto; border-radius: 24px; } }
+dialog::backdrop { background: #1d3028a1; }
+.sheet-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.sheet-head h2 { margin: 0; font-size: 34px; line-height: 1.04; overflow-wrap: anywhere; }
+.close {
+  flex: 0 0 44px; min-height: 44px; border: 1px solid var(--line); border-radius: 50%;
+  color: var(--green); background: transparent; font-size: 23px;
+}
+.sheet-copy { margin: 8px 0 19px; color: var(--muted); font-size: 14px; line-height: 1.45; }
+label { display: block; font-size: 13px; font-weight: 750; margin: 0 0 6px; }
+input, select {
+  display: block; width: 100%; min-height: 47px; border: 1px solid #c8cdc3; border-radius: 11px;
+  padding: 9px 11px; background: #fffefa; color: inherit; margin-bottom: 14px; font-size: 16px;
+}
+.hint { margin: -5px 0 16px; font-size: 12px; line-height: 1.4; color: var(--muted); }
+.form-submit { width: 100%; background: var(--green); color: #fffef7; }
+.error { color: #7d351d; font-size: 13px; margin: 8px 0; }
+.detail {
+  margin-bottom: 14px; background: #eef1e5; border: 1px solid #d9e0d3;
+  border-radius: 14px; padding: 12px; font-size: 14px; line-height: 1.5;
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand"><span class="logo" aria-hidden="true">✓</span>Last Done</div>
+    <div class="local">On this device</div>
+  </header>
+  <main>
+    <section class="hero" aria-labelledby="headline">
+      <div class="rings" aria-hidden="true"></div>
+      <p class="label">Home upkeep</p>
+      <h1 id="headline">When did I last…?</h1>
+      <p>Keep track of the chores you only do every so often.</p>
+      <button id="add" class="primary"><span class="plus" aria-hidden="true">+</span> Add task</button>
+    </section>
+    <section aria-labelledby="task-heading">
+      <div class="section-head"><h2 id="task-heading">Your tasks</h2><span id="count"></span></div>
+      <div id="tasks"></div>
+    </section>
+    <p id="storage-note" class="error" role="status" hidden></p>
+    <footer>Reminder dates appear here in the app.</footer>
+    <div id="toast" class="toast" hidden><span id="toast-text" role="status"></span><button id="undo" hidden>Undo</button></div>
+  </main>
+</div>
+<dialog id="sheet" aria-labelledby="sheet-title">
+  <div class="sheet-head"><h2 id="sheet-title"></h2><button type="button" class="close" aria-label="Close">×</button></div>
+  <p id="sheet-copy" class="sheet-copy"></p>
+  <div id="detail" class="detail" hidden></div>
+  <form id="form">
+    <label for="name">Task name</label>
+    <input id="name" name="taskName" maxlength="72" required placeholder="e.g. Clean the dryer vent">
+    <label for="last">Last done <span style="font-weight:400">(optional)</span></label>
+    <input id="last" name="last" type="date">
+    <label for="interval">Remind me after</label>
+    <select id="interval" name="interval" aria-describedby="reminder-hint">
+      <option value="0">No reminder</option><option value="7">7 days</option>
+      <option value="14">14 days</option><option value="30">30 days</option>
+      <option value="60">60 days</option><option value="90">90 days</option>
+      <option value="180">180 days</option><option value="365">365 days</option>
+    </select>
+    <p id="reminder-hint" class="hint">The next date is based on when you last did the task. Reminders appear in this app.</p>
+    <p id="form-error" class="error" role="alert" hidden></p>
+    <button type="submit" id="save" class="primary form-submit">Save task</button>
+  </form>
+</dialog>
+<script>
+"use strict";
+const KEY = "last-done-cleanroom-v1";
+const dayMs = 86400000;
+const dateFormat = new Intl.DateTimeFormat("en", {month: "short", day: "numeric", year: "numeric", timeZone: "UTC"});
+const byId = id => document.getElementById(id);
+const sheet = byId("sheet");
+const form = byId("form");
+const nameInput = byId("name");
+const lastInput = byId("last");
+const intervalInput = byId("interval");
+const tasksNode = byId("tasks");
+const undoButton = byId("undo");
+let storageAvailable = true;
+let tasks = readTasks();
+let editing = null;
+let returnFocus = null;
+let undo = null;
+
+function localDay() {
+  const now = new Date();
+  return Math.floor(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / dayMs);
+}
+
+function dateKey(day) {
+  return new Date(day * dayMs).toISOString().slice(0, 10);
+}
+
+function readTasks() {
+  try {
+    const saved = localStorage.getItem(KEY);
+    if (saved !== null) {
+      const parsed = JSON.parse(saved);
+      if (Array.isArray(parsed)) return parsed;
+      throw new Error("Invalid task list");
+    }
+  } catch {
+    storageAvailable = false;
+  }
+  const today = localDay();
+  return [
+    {id: "filter", name: "Change the air filter", last: today - 94, interval: 90, tile: 0},
+    {id: "mattress", name: "Rotate the mattress", last: today - 23, interval: 90, tile: 1},
+    {id: "kettle", name: "Descale the kettle", last: today - 12, interval: 30, tile: 2}
+  ];
+}
+
+function writeTasks(next) {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(next));
+    storageAvailable = true;
+  } catch {
+    storageAvailable = false;
+  }
+  tasks = next;
+  render();
+}
+
+function lastLabel(task, today) {
+  if (task.last === null) return "No date logged yet";
+  const age = today - task.last;
+  if (age === 0) return "Last done today";
+  if (age === 1) return "Last done yesterday";
+  return "Last done " + age + " days ago";
+}
+
+function reminderLabel(task, today) {
+  if (!task.interval) return "";
+  if (task.last === null) return "Starts after the first log";
+  const due = task.last + task.interval;
+  if (due < today) {
+    const days = today - due;
+    return days + (days === 1 ? " day overdue" : " days overdue");
+  }
+  if (due === today) return "Reminder due today";
+  return "Next reminder " + dateFormat.format(due * dayMs);
+}
+
+function node(tag, className, content = "") {
+  const element = document.createElement(tag);
+  element.className = className;
+  element.textContent = content;
+  return element;
+}
+
+function render() {
+  const today = localDay();
+  byId("count").textContent = tasks.length + (tasks.length === 1 ? " task" : " tasks");
+  const cards = tasks.map(task => {
+    const card = node("article", "task");
+    const info = node("button", "task-info");
+    info.dataset.task = task.id;
+    const tile = node("span", ["tile", "tile warm", "tile cool"][task.tile] || "tile", ["▤", "≋", "◔"][task.tile] || "✓");
+    tile.setAttribute("aria-hidden", "true");
+    const text = node("span", "task-text");
+    text.append(node("span", "task-name", task.name), node("span", "when", lastLabel(task, today)));
+    const reminder = reminderLabel(task, today);
+    if (reminder) {
+      const overdue = task.last !== null && task.last + task.interval <= today;
+      text.append(node("span", overdue ? "due over" : "due", reminder));
+    }
+    info.append(tile, text);
+    info.addEventListener("click", () => openSheet(task.id, info));
+    const log = node("button", "log", "✓  Done");
+    log.dataset.log = task.id;
+    log.setAttribute("aria-label", "Log " + task.name + " as done");
+    log.addEventListener("click", () => logTask(task.id));
+    card.append(info, log);
+    return card;
+  });
+  const focused = document.activeElement?.dataset;
+  tasksNode.replaceChildren(...cards);
+  if (focused?.task) selectTaskButton("task", focused.task)?.focus({preventScroll: true});
+  if (focused?.log) selectTaskButton("log", focused.log)?.focus({preventScroll: true});
+  const note = byId("storage-note");
+  note.hidden = storageAvailable;
+  note.textContent = storageAvailable ? "" : "Storage is unavailable. Changes may disappear when this page closes.";
+}
+
+function selectTaskButton(kind, id) {
+  return [...tasksNode.querySelectorAll("button")].find(button => button.dataset[kind] === id);
+}
+
+function showFeedback(message, showUndo) {
+  byId("toast").hidden = false;
+  undoButton.hidden = !showUndo;
+  byId("toast-text").textContent = message;
+}
+
+function openSheet(id, trigger) {
+  const task = tasks.find(item => item.id === id);
+  editing = id;
+  returnFocus = trigger;
+  byId("sheet-title").textContent = task ? "Task details" : "Add a task";
+  byId("sheet-copy").textContent = task
+    ? "Edit the dates and reminder for this task."
+    : "Give it a name and pick a reminder if you want one.";
+  const detail = byId("detail");
+  detail.hidden = !task;
+  if (task) {
+    const recorded = task.last === null ? "No date logged yet" : "Last done " + dateFormat.format(task.last * dayMs);
+    detail.textContent = [recorded, reminderLabel(task, localDay())].filter(Boolean).join(" · ");
+  }
+  nameInput.value = task?.name ?? "";
+  nameInput.setCustomValidity("");
+  lastInput.max = dateKey(localDay());
+  lastInput.value = task?.last == null ? "" : dateKey(task.last);
+  intervalInput.value = String(task?.interval ?? 0);
+  byId("form-error").hidden = true;
+  byId("save").textContent = task ? "Save changes" : "Save task";
+  sheet.showModal();
+}
+
+function logTask(id) {
+  const task = tasks.find(item => item.id === id);
+  const today = localDay();
+  if (task.last === today) {
+    showFeedback("Already logged today.", undo?.id === id);
+    return;
+  }
+  undo = {id, previous: task.last};
+  writeTasks(tasks.map(item => item.id === id ? {...item, last: today} : item));
+  showFeedback("Logged today.", true);
+}
+
+form.addEventListener("submit", event => {
+  event.preventDefault();
+  const name = nameInput.value.trim();
+  if (!name) {
+    nameInput.setCustomValidity("Enter a task name.");
+    nameInput.reportValidity();
+    return;
+  }
+  const last = lastInput.value ? Date.parse(lastInput.value + "T00:00:00Z") / dayMs : null;
+  if (last !== null && (!Number.isFinite(last) || last > localDay())) {
+    const error = byId("form-error");
+    error.hidden = false;
+    error.textContent = "Choose today or an earlier date.";
+    return;
+  }
+  const existing = tasks.find(item => item.id === editing);
+  const task = {
+    id: existing?.id ?? (crypto.randomUUID?.() ?? String(Date.now()) + "-" + Math.random().toString(36).slice(2)),
+    name, last, interval: Number(intervalInput.value), tile: existing?.tile ?? tasks.length % 3
+  };
+  undo = null;
+  writeTasks(existing ? tasks.map(item => item.id === task.id ? task : item) : [task, ...tasks]);
+  sheet.close();
+  selectTaskButton("task", task.id)?.focus({preventScroll: true});
+  showFeedback(existing ? "Changes saved." : "Task added.", false);
+});
+
+nameInput.addEventListener("input", () => nameInput.setCustomValidity(""));
+sheet.querySelector(".close").addEventListener("click", () => sheet.close());
+sheet.addEventListener("close", () => {
+  if (returnFocus?.isConnected) returnFocus.focus({preventScroll: true});
+});
+byId("add").addEventListener("click", event => openSheet(null, event.currentTarget));
+undoButton.addEventListener("click", () => {
+  if (!undo) return;
+  const {id, previous} = undo;
+  undo = null;
+  writeTasks(tasks.map(task => task.id === id ? {...task, last: previous} : task));
+  selectTaskButton("log", id)?.focus({preventScroll: true});
+  showFeedback("Log undone.", false);
+});
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) render();
+});
+window.addEventListener("focus", render);
+window.addEventListener("storage", event => {
+  if (event.key !== KEY) return;
+  tasks = readTasks();
+  undo = null;
+  byId("toast").hidden = true;
+  render();
+});
+render();
+</script>
+</body>
+</html>
